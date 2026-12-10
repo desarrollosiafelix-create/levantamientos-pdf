@@ -1,9 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
-import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:web/web.dart' as web;
+
 
 
 
@@ -23,20 +25,49 @@ class EvidenciaFotoItem {
 
 class LevantamientoPdfService {
   // Comprime y redimensiona la imagen en memoria para que el PDF sea ligero y rápido
-  static Uint8List optimizarImagenMemoria(Uint8List bytesOriginales) {
+    // Comprime y redimensiona la imagen usando el motor gráfico nativo del navegador (instantáneo)
+  static Future<Uint8List> optimizarImagenMemoria(Uint8List bytesOriginales) async {
     try {
-      final decodificada = img.decodeImage(bytesOriginales);
-      if (decodificada == null) return bytesOriginales;
+      final completer = Completer<Uint8List>();
+      final blob = web.Blob([bytesOriginales.toJS].toJS);
+      final url = web.URL.createObjectURL(blob);
+      final imgEl = web.document.createElement('img') as web.HTMLImageElement;
 
-      final redimensionada = decodificada.width > 1100
-          ? img.copyResize(decodificada, width: 1100)
-          : decodificada;
+      imgEl.onLoad.listen((_) {
+        web.URL.revokeObjectURL(url);
+        int ancho = imgEl.naturalWidth;
+        int alto = imgEl.naturalHeight;
+        if (ancho > 1100) {
+          alto = (alto * 1100 / ancho).round();
+          ancho = 1100;
+        }
+        final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
+          ..width = ancho
+          ..height = alto;
+        final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+        ctx.drawImage(imgEl, 0, 0, ancho, alto);
 
-      return Uint8List.fromList(img.encodeJpg(redimensionada, quality: 78));
+                final dataUrl = canvas.toDataURL('image/jpeg', 0.78.toJS);
+
+        final base64Str = dataUrl.split(',').last;
+        if (!completer.isCompleted) {
+          completer.complete(base64Decode(base64Str));
+        }
+      });
+
+      imgEl.onError.listen((_) {
+        web.URL.revokeObjectURL(url);
+        if (!completer.isCompleted) completer.complete(bytesOriginales);
+      });
+
+      imgEl.src = url;
+    return await completer.future;
+
     } catch (_) {
       return bytesOriginales;
     }
   }
+
 
   // Genera el PDF completo con encabezado y cuadrícula de fotos (2 por fila) y devuelve sus bytes
   static Future<Uint8List> construirPdfBytes({

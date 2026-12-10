@@ -5,6 +5,14 @@ import 'levantamiento_pdf_service.dart';
 import 'levantamiento_widgets.dart';
 import 'supabase_service.dart';
 
+import 'dart:async';
+import 'dart:js_interop';
+import 'package:web/web.dart' as web;
+import 'dart:typed_data';
+
+
+
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.initialize();
@@ -254,6 +262,64 @@ class _PrincipalLevantamientosPageState extends State<PrincipalLevantamientosPag
       setState(() => _evidencias.add(nueva));
     }
   }
+
+
+      Future<void> _agregarVariasFotosGaleria() async {
+    final completer = Completer<List<web.File>>();
+    final input = web.document.createElement('input') as web.HTMLInputElement
+      ..type = 'file'
+      ..accept = 'image/*'
+      ..multiple = true;
+
+    input.onChange.listen((_) {
+      final lista = <web.File>[];
+      final files = input.files;
+      if (files != null) {
+        for (int i = 0; i < files.length; i++) {
+          final item = files.item(i);
+          if (item != null) lista.add(item);
+        }
+      }
+      if (!completer.isCompleted) completer.complete(lista);
+    });
+
+    input.click();
+    final seleccionados = await completer.future;
+    if (seleccionados.isEmpty) return;
+
+    setState(() => _procesandoPdf = true);
+    try {
+      for (final file in seleccionados) {
+        final readerCompleter = Completer<Uint8List>();
+        final reader = web.FileReader()..readAsArrayBuffer(file);
+        reader.onLoadEnd.listen((_) {
+          final buffer = (reader.result as JSArrayBuffer).toDart;
+          if (!readerCompleter.isCompleted) {
+            readerCompleter.complete(buffer.asUint8List());
+          }
+        });
+
+        final rawBytes = await readerCompleter.future;
+        final comprimidos = await LevantamientoPdfService.optimizarImagenMemoria(rawBytes);
+        if (mounted) {
+          setState(() {
+            _evidencias.add(
+              EvidenciaFotoItem(
+                id: '${DateTime.now().microsecondsSinceEpoch}_${file.name}',
+                bytesOriginales: rawBytes,
+                bytesComprimidos: comprimidos,
+                descripcion: '',
+              ),
+            );
+          });
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _procesandoPdf = false);
+    }
+  }
+
+
 
   Future<void> _editarEvidencia(int index) async {
     final editada = await mostrarModalEvidenciaFoto(
@@ -631,26 +697,46 @@ class _PrincipalLevantamientosPageState extends State<PrincipalLevantamientosPag
               );
             },
           ),
-          const SizedBox(height: 14),
+
+            const SizedBox(height: 14),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ElevatedButton.icon(
-                onPressed: _procesandoPdf ? null : _agregarNuevaEvidencia,
-                icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                label: Text(
-                  'Agregar Foto (${_evidencias.length})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
+                       Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _procesandoPdf ? null : _agregarNuevaEvidencia,
+                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                    label: Text(
+                      'Agregar Foto (${_evidencias.length})',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0284C7),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _procesandoPdf ? null : _agregarVariasFotosGaleria,
+                    icon: const Icon(Icons.photo_library_rounded, size: 18, color: Color(0xFF1D4ED8)),
+                    label: const Text(
+                      'Cargar Varias',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1D4ED8)),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF1D4ED8), width: 1.3),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                ],
               ),
+
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

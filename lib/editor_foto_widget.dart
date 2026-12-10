@@ -224,24 +224,32 @@ class _EditorFotoConAnotacionesState extends State<EditorFotoConAnotaciones> {
     );
   }
 
-  Widget _botonColor(Color color) {
+    Widget _botonColor(Color color) {
     final seleccionado = _colorActivo == color;
-    return GestureDetector(
-      onTap: () => setState(() => _colorActivo = color),
-      child: Container(
-        width: 18,
-        height: 18,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: seleccionado ? Colors.white : Colors.transparent,
-            width: 2,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _colorActivo = color),
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: seleccionado ? Colors.white : Colors.white24,
+                width: seleccionado ? 2.5 : 1,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+
 }
 
 class _PintorAnotaciones extends CustomPainter {

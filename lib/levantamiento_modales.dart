@@ -81,10 +81,12 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
   String? errorMsg;
   final editorCtrl = EditorFotoController();
 
-  await showModalBottomSheet(
+    await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
+
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setStateModal) {
         final tecladoAltura = MediaQuery.of(ctx).viewInsets.bottom;
@@ -169,7 +171,8 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
                                           procesando = true;
                                           errorMsg = null;
                                         });
-                                        final comprimidos = LevantamientoPdfService.optimizarImagenMemoria(captura.bytes);
+                                        final comprimidos = await LevantamientoPdfService.optimizarImagenMemoria(captura.bytes);
+
                                         setStateModal(() {
                                           nombreArchivo = captura.nombre;
                                           editorCtrl.tieneAnotaciones = false;
@@ -208,7 +211,8 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
                                         });
                                         final archivo = files.first;
                                         final rawBytes = await archivo.readAsBytes();
-                                        final comprimidos = LevantamientoPdfService.optimizarImagenMemoria(rawBytes);
+                                        final comprimidos = await LevantamientoPdfService.optimizarImagenMemoria(rawBytes);
+
                                         setStateModal(() {
                                           nombreArchivo = archivo.name;
                                           editorCtrl.tieneAnotaciones = false;
@@ -269,7 +273,8 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
                                     if (anotada != null) {
                                       resultado!.bytesOriginales = anotada;
                                       resultado!.bytesComprimidos =
-                                          LevantamientoPdfService.optimizarImagenMemoria(anotada);
+    await LevantamientoPdfService.optimizarImagenMemoria(anotada);
+
                                     }
                                   }
                                   resultado!.descripcion = descCtrl.text.trim();

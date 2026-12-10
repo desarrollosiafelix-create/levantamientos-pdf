@@ -92,7 +92,7 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
                       nombreArchivo ?? 'Seleccionar o tomar fotografía *',
                       overflow: TextOverflow.ellipsis,
                     ),
-                                                         onPressed: procesando
+                  onPressed: procesando
                         ? null
                         : () async {
                             final files = await FilePicker.pickFiles(

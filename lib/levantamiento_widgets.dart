@@ -106,18 +106,40 @@ class TarjetaEvidenciaMemoria extends StatelessWidget {
 }
 class TarjetaHistorialPdf extends StatelessWidget {
   final Map<String, dynamic> reporte;
-  final bool puedeEditar;
+  final VoidCallback onEliminado;
 
   const TarjetaHistorialPdf({
     super.key,
     required this.reporte,
-    required this.puedeEditar,
+    required this.onEliminado,
   });
 
   String _formatearFecha(String iso) {
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) return '';
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _confirmarYEliminar(BuildContext context) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar Reporte PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: const Text('¿Seguro que deseas eliminar este PDF de tu historial?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar == true) {
+      await SupabaseService.eliminarReporteHistorial(reporte);
+      onEliminado();
+    }
   }
 
   @override
@@ -143,55 +165,52 @@ class TarjetaHistorialPdf extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              flex: 4,
-              child: InkWell(
-                onTap: () => mostrarModalVisorPdfHistorial(context, reporte: reporte),
-                child: Container(
-                  width: double.infinity,
-                  color: const Color(0xFFFEE2E2),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.picture_as_pdf_rounded, size: 34, color: Color(0xFFDC2626)),
-                            const SizedBox(height: 3),
-                            Text(
-                              '$fotos ${fotos == 1 ? 'foto' : 'fotos'} • Ver vista previa',
-                              style: const TextStyle(color: Color(0xFF991B1B), fontSize: 10.5, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: const Color(0xFF1E3A8A), borderRadius: BorderRadius.circular(5)),
-                          child: Text(tipo.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                      if (puedeEditar)
-                        Positioned(
-                          top: -4,
-                          right: -4,
-                          child: IconButton(
-                            tooltip: 'Eliminar reporte',
-                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
-                            onPressed: () => SupabaseService.eliminarReporteHistorial(reporte),
+            InkWell(
+              onTap: () => mostrarModalVisorPdfHistorial(context, reporte: reporte),
+              child: Container(
+                height: 92,
+                width: double.infinity,
+                color: const Color(0xFFFEE2E2),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.picture_as_pdf_rounded, size: 32, color: Color(0xFFDC2626)),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$fotos ${fotos == 1 ? 'foto' : 'fotos'} • Ver vista previa',
+                            style: const TextStyle(color: Color(0xFF991B1B), fontSize: 10.5, fontWeight: FontWeight.bold),
                           ),
-                        ),
-                    ],
-                  ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: const Color(0xFF1D4ED8), borderRadius: BorderRadius.circular(5)),
+                        child: Text(tipo.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    Positioned(
+                      top: -6,
+                      right: -6,
+                      child: IconButton(
+                        tooltip: 'Eliminar reporte',
+                        icon: const Icon(Icons.delete_outline_rounded, size: 19, color: Color(0xFFDC2626)),
+                        onPressed: () => _confirmarYEliminar(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
+
             Expanded(
-              flex: 5,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(
@@ -224,11 +243,11 @@ class TarjetaHistorialPdf extends StatelessWidget {
                       children: [
                         Expanded(
                           child: SizedBox(
-                            height: 31,
+                            height: 34,
                             child: ElevatedButton.icon(
                               onPressed: () => mostrarModalVisorPdfHistorial(context, reporte: reporte),
-                              icon: const Icon(Icons.visibility_rounded, size: 14),
-                              label: const Text('Ver PDF', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                              icon: const Icon(Icons.visibility_rounded, size: 15),
+                              label: const Text('Ver PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF0284C7),
                                 foregroundColor: Colors.white,
@@ -239,10 +258,10 @@ class TarjetaHistorialPdf extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: SizedBox(
-                            height: 31,
+                            height: 34,
                             child: ElevatedButton.icon(
                               onPressed: () => compartirReportePorWhatsApp(
                                 tituloTrabajo: titulo,
@@ -250,8 +269,8 @@ class TarjetaHistorialPdf extends StatelessWidget {
                                 tipoEntidad: tipo,
                                 pdfUrl: pdfUrl,
                               ),
-                              icon: const Icon(Icons.share_rounded, size: 14),
-                              label: const Text('WhatsApp', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                              icon: const Icon(Icons.share_rounded, size: 15),
+                              label: const Text('WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF16A34A),
                                 foregroundColor: Colors.white,

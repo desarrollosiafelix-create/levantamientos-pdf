@@ -1,35 +1,82 @@
 import 'dart:js_interop';
+import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
+import 'editor_foto_widget.dart';
 import 'levantamiento_pdf_service.dart';
 import 'supabase_service.dart';
-import 'editor_foto_widget.dart';
 
 @JS('window.open')
 external void _abrirVentanaExterna(JSString url, JSString target);
 
-/// Función auxiliar para abrir WhatsApp con mensaje profesional y enlace al PDF
-void compartirReportePorWhatsApp({
+/// Comparte el archivo PDF físico mediante la API nativa del dispositivo (móvil/tablet)
+/// o lo descarga y abre WhatsApp como respaldo en computadora.
+Future<void> compartirReportePorWhatsApp({
   required String tituloTrabajo,
   required String clienteProveedor,
   required String tipoEntidad,
   required String pdfUrl,
-}) {
-  final mensaje = StringBuffer()
-    ..writeln('Hola, te comparto el *Reporte de Levantamiento Fotográfico*:')
-    ..writeln('📋 *Trabajo:* $tituloTrabajo')
-    ..writeln('🏢 *$tipoEntidad:* $clienteProveedor')
-    ..writeln('📄 *Descargar PDF:* $pdfUrl');
+  Uint8List? pdfBytesOpcionales,
+}) async {
+  final limpio = tituloTrabajo
+      .trim()
+      .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+      .replaceAll(RegExp(r'_+'), '_');
+  final nombreArchivo = 'Levantamiento_${limpio.isEmpty ? 'Reporte' : limpio}.pdf';
 
-  final uriWhatsapp = Uri.https(
-    'wa.me',
-    '/',
-    {'text': mensaje.toString()},
-  );
+  try {
+    Uint8List? bytesFinales = pdfBytesOpcionales;
+
+    // Si se comparte desde el historial, descargamos los bytes del PDF desde Supabase
+    if (bytesFinales == null && pdfUrl.isNotEmpty) {
+      final respuesta = await web.window.fetch(pdfUrl.toJS).toDart;
+      final buffer = await respuesta.arrayBuffer().toDart;
+      bytesFinales = buffer.toDart.asUint8List();
+    }
+
+    if (bytesFinales != null) {
+      final blob = web.Blob(
+        [bytesFinales.toJS].toJS,
+        web.BlobPropertyBag(type: 'application/pdf'),
+      );
+      final archivoPdf = web.File(
+        [blob].toJS,
+        nombreArchivo,
+        web.FilePropertyBag(type: 'application/pdf'),
+      );
+
+      final shareData = web.ShareData(
+        files: [archivoPdf].toJS,
+        title: 'Reporte: $tituloTrabajo',
+        text: 'Reporte fotográfico ($tipoEntidad: $clienteProveedor)',
+      );
+
+      if (web.window.navigator.canShare(shareData)) {
+        await web.window.navigator.share(shareData).toDart;
+        return;
+      }
+
+      // Respaldo para navegadores de escritorio que no permiten compartir archivos directo
+      LevantamientoPdfService.descargarPdfNavegador(
+        pdfBytes: bytesFinales,
+        tituloTrabajo: tituloTrabajo,
+      );
+    }
+  } catch (_) {
+    // Si el usuario cancela el menú compartir o falla la red, continuamos al respaldo
+  }
+
+  final mensaje = StringBuffer()
+    ..writeln('Hola, te comparto el *Reporte de Levantamiento Fotográfico* (archivo PDF adjunto):')
+    ..writeln('📋 *Trabajo:* $tituloTrabajo')
+    ..writeln('🏢 *$tipoEntidad:* $clienteProveedor');
+
+  final uriWhatsapp = Uri.https('wa.me', '/', {'text': mensaje.toString()});
   _abrirVentanaExterna(uriWhatsapp.toString().toJS, '_blank'.toJS);
 }
+
 
 
 

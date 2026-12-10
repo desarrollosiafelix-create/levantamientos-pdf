@@ -289,14 +289,16 @@ class _PrincipalLevantamientosPageState extends State<PrincipalLevantamientosPag
         tituloTrabajo: titulo,
       );
 
-      if (abrirWhatsappAlTerminar) {
-        compartirReportePorWhatsApp(
+            if (abrirWhatsappAlTerminar) {
+        await compartirReportePorWhatsApp(
           tituloTrabajo: titulo,
           clienteProveedor: cliente,
           tipoEntidad: _tipoEntidad,
           pdfUrl: subido['pdf_url']!,
+          pdfBytesOpcionales: pdfBytes,
         );
       }
+
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

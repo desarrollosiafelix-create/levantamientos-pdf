@@ -5,6 +5,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:web/web.dart' as web;
 
+
+
 class EvidenciaFotoItem {
   final String id;
   Uint8List bytesOriginales;

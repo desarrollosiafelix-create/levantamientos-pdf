@@ -332,12 +332,17 @@ class _PrincipalLevantamientosPageState extends State<PrincipalLevantamientosPag
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF0284C7)],
+              colors: [
+                Color(0xFF1D4ED8), // Azul Rey Eléctrico
+                Color(0xFF0284C7), // Azul Cielo Intenso
+                Color(0xFF06B6D4), // Cian Luminoso de alto impacto
+              ],
             ),
             boxShadow: [
               BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
             ],
           ),
+
           child: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,

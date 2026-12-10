@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
 import 'levantamiento_pdf_service.dart';
 import 'supabase_service.dart';
+import 'editor_foto_widget.dart';
 
 @JS('window.open')
 external void _abrirVentanaExterna(JSString url, JSString target);
@@ -43,6 +44,8 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
   String? nombreArchivo = itemExistente != null ? 'Imagen cargada en memoria' : null;
   bool procesando = false;
   String? errorMsg;
+    final editorCtrl = EditorFotoController();
+
   await showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -69,62 +72,90 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (resultado != null) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      height: 180,
-                      width: double.infinity,
-                      color: const Color(0xFFF1F5F9),
-                      child: Image.memory(
-                        resultado!.bytesComprimidos,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+                                if (resultado != null) ...[
+                  EditorFotoConAnotaciones(
+                    key: ValueKey(resultado!.id),
+                    imageBytes: resultado!.bytesOriginales,
+                    controller: editorCtrl,
                   ),
                   const SizedBox(height: 10),
                 ],
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.photo_library_rounded),
-                    label: Text(
-                      nombreArchivo ?? 'Seleccionar o tomar fotografía *',
-                      overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.photo_camera_rounded, size: 18),
+                        label: const Text('Tomar Foto', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0F172A),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        onPressed: procesando
+                            ? null
+                            : () async {
+                                final captura = await tomarFotoConCamaraWeb();
+                                if (captura != null) {
+                                  setStateModal(() {
+                                    procesando = true;
+                                    errorMsg = null;
+                                  });
+                                  final comprimidos = LevantamientoPdfService.optimizarImagenMemoria(captura.bytes);
+                                  setStateModal(() {
+                                    nombreArchivo = captura.nombre;
+                                    editorCtrl.tieneAnotaciones = false;
+                                    resultado = EvidenciaFotoItem(
+                                      id: DateTime.now().microsecondsSinceEpoch.toString(),
+                                      bytesOriginales: captura.bytes,
+                                      bytesComprimidos: comprimidos,
+                                      descripcion: descCtrl.text,
+                                    );
+                                    procesando = false;
+                                  });
+                                }
+                              },
+                      ),
                     ),
-                  onPressed: procesando
-                        ? null
-                        : () async {
-                            final files = await FilePicker.pickFiles(
-                              type: FileType.image,
-                            );
-                            if (files.isNotEmpty) {
-                              setStateModal(() {
-                                procesando = true;
-                                errorMsg = null;
-                              });
-                              final archivo = files.first;
-                              final rawBytes = await archivo.readAsBytes();
-
-                              final comprimidos =
-                                  LevantamientoPdfService.optimizarImagenMemoria(rawBytes);
-
-                              setStateModal(() {
-                                nombreArchivo = archivo.name;
-                                resultado = EvidenciaFotoItem(
-                                  id: itemExistente?.id ??
-                                      DateTime.now().microsecondsSinceEpoch.toString(),
-                                  bytesOriginales: rawBytes,
-                                  bytesComprimidos: comprimidos,
-                                  descripcion: descCtrl.text,
-                                );
-                                procesando = false;
-                              });
-                            }
-                          },
-
-
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.photo_library_rounded, size: 18),
+                        label: Text(
+                          nombreArchivo ?? 'Galería',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        onPressed: procesando
+                            ? null
+                            : () async {
+                                final files = await FilePicker.pickFiles(type: FileType.image);
+                                if (files.isNotEmpty) {
+                                  setStateModal(() {
+                                    procesando = true;
+                                    errorMsg = null;
+                                  });
+                                  final archivo = files.first;
+                                  final rawBytes = await archivo.readAsBytes();
+                                  final comprimidos = LevantamientoPdfService.optimizarImagenMemoria(rawBytes);
+                                  setStateModal(() {
+                                    nombreArchivo = archivo.name;
+                                    editorCtrl.tieneAnotaciones = false;
+                                    resultado = EvidenciaFotoItem(
+                                      id: DateTime.now().microsecondsSinceEpoch.toString(),
+                                      bytesOriginales: rawBytes,
+                                      bytesComprimidos: comprimidos,
+                                      descripcion: descCtrl.text,
+                                    );
+                                    procesando = false;
+                                  });
+                                }
+                              },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -161,15 +192,25 @@ Future<EvidenciaFotoItem?> mostrarModalEvidenciaFoto(
             ),
             onPressed: procesando
                 ? null
-                : () {
+                : () async {
                     if (resultado == null) {
-                      setStateModal(() => errorMsg = 'Selecciona una fotografía primero.');
+                      setStateModal(() => errorMsg = 'Toma o selecciona una fotografía primero.');
                       return;
                     }
+                    setStateModal(() => procesando = true);
+                    if (editorCtrl.tieneAnotaciones) {
+                      final anotada = await editorCtrl.exportarImagenAnotada();
+                      if (anotada != null) {
+                        resultado!.bytesOriginales = anotada;
+                        resultado!.bytesComprimidos =
+                            LevantamientoPdfService.optimizarImagenMemoria(anotada);
+                      }
+                    }
                     resultado!.descripcion = descCtrl.text.trim();
-                    Navigator.of(ctx).pop();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
                   },
           ),
+
         ],
       ),
     ),
